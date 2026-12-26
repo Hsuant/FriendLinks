@@ -1,0 +1,10 @@
+name: Deprecated autolinks
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deprecated:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "已废弃：CDN 更新后由 Generator 直接触发博客构建。"

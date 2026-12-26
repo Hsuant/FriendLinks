@@ -1,0 +1,11 @@
+.DS_Store
+
+.env
+
+.csv
+
+*.json
+
+*/__pycache__
+
+/v2/
