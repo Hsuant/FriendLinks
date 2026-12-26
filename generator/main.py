@@ -8,7 +8,7 @@ from config.friend_schema import normalize_entry, parse_issue_body
 from config.settings import load
 from generator.request import get_json
 
-VERSION = 'v2'
+VERSION = 'v1'
 OUTPUT_DIR = Path(VERSION) / 'links'
 
 def fetch_open_issues(repo, token, sort=None):

@@ -100,6 +100,7 @@ class GeneratorTests(unittest.TestCase):
             names = sorted(path.name for path in output_dir.iterdir())
             self.assertEqual(names, ['active.json', '玄主.json', '玄阁.json'])
             data = json.loads((output_dir / 'active.json').read_text(encoding='utf-8'))
+            self.assertEqual(data['version'], 'v1')
             self.assertEqual(data['content'][0]['link'], 'https://friend.example/')
 
     def test_fetch_issues_follows_pagination_until_short_page(self):

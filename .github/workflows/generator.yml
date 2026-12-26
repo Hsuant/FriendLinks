@@ -46,10 +46,10 @@ jobs:
         GIT_COMMITTER_EMAIL: ${{ secrets.GITHUBEMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
       run: |
         set -euo pipefail
-        test -f v2/links/active.json
+        test -f v1/links/active.json
         rm -rf CDN/links
         mkdir -p CDN/links
-        cp -a v2/links/. CDN/links/
+        cp -a v1/links/. CDN/links/
         cd CDN
         git add -A -- links
         if git diff --cached --quiet; then
