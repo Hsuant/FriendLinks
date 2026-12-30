@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from config.friend_schema import normalize_entry, parse_issue_body
 from config.settings import load
 from generator.request import get_json
+from generator.sync_site import public_site
 
 VERSION = 'v1'
 OUTPUT_DIR = Path(VERSION) / 'links'
@@ -83,17 +84,18 @@ def build_link_data(issues, cfg):
     return active_entries, grouped_entries
             
 
-def write_outputs(output_dir, active_entries, grouped_entries):
+def write_outputs(output_dir, active_entries, grouped_entries, site):
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True)
 
     outputs = {'active': active_entries}
     for group, entries in grouped_entries.items():
-        if Path(group).name != group or group in ('', '.', '..'):
+        if Path(group).name != group or group in ('', '.', '..', 'active', 'site'):
             raise ValueError(f'非法分组名: {group}')
         outputs[group] = entries
 
+    (output_dir / 'site.json').write_text(json.dumps(site, ensure_ascii=False, indent=2), encoding='utf-8')
     for name, entries in outputs.items():
         path = output_dir / f'{name}.json'
         with path.open('w', encoding='utf-8') as file_obj:
@@ -110,9 +112,14 @@ def main():
     token = os.getenv('GITHUB_TOKEN')
     if not token:
         raise RuntimeError('缺少 GITHUB_TOKEN，拒绝使用匿名 API 生成友链')
-    issues = fetch_open_issues(cfg['issues']['repo'], token, cfg['issues'].get('sort'))
+    repo = cfg['issues'].get('repo') or os.getenv('GITHUB_REPOSITORY')
+    if not repo:
+        raise RuntimeError('请配置 issues.repo 或设置 GITHUB_REPOSITORY（owner/repo）')
+    site = public_site(cfg['site'])
+    site['issues_repo'] = repo
+    issues = fetch_open_issues(repo, token, cfg['issues'].get('sort'))
     active_entries, grouped_entries = build_link_data(issues, cfg)
-    write_outputs(OUTPUT_DIR, active_entries, grouped_entries)
+    write_outputs(OUTPUT_DIR, active_entries, grouped_entries, site)
     print(f'生成 {len(active_entries)} 条友链，分组文件 {len(grouped_entries)} 个')
 
 

@@ -1,12 +1,16 @@
 import ipaddress
 import socket
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from types import SimpleNamespace
 
 from check_flinks.main import (
     LinkTester,
     generate_md_report,
     is_reachable,
+    main,
     quarantine_issue,
     update_labels,
     validate_issue_config,
@@ -147,6 +151,22 @@ class CheckerTests(unittest.TestCase):
         quarantined = FakeIssue(['active', 'activate', 'suspend'])
         quarantine_issue(quarantined)
         self.assertEqual({label.name for label in quarantined.labels}, {'suspend'})
+
+    @patch('check_flinks.main.upsert_report')
+    @patch('check_flinks.main.Github')
+    def test_edited_invalid_issue_signals_republish_only_after_quarantine(self, github, report):
+        issue = FakeIssue(['active', '玄主'])
+        github.return_value.get_repo.return_value.get_issue.return_value = issue
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'outputs'
+            with patch.dict('os.environ', ISSUE_BODY='invalid', ISSUE_NUMBER='1', GITHUB_TOKEN='test',
+                            GITHUB_REPOSITORY='org/links', GITHUB_OUTPUT=str(output)):
+                with patch.object(issue, 'remove_from_labels', side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                    main()
+                self.assertFalse(output.exists())
+                main()
+                self.assertEqual(output.read_text(), 'quarantined=true\n')
+                self.assertEqual({label.name for label in issue.labels}, {'玄主', 'needs-fix'})
 
     def test_report_uses_configured_threshold_and_manual_review_notice(self):
         link = {

@@ -1,3 +1,27 @@
+# 公开的本站信息，自动同步到 README、友链申请表单和 CDN 的 links/site.json
+site:
+  title: "Hsuant"
+  link: "https://blog.devnest.top/"
+  avatar: "https://blog.devnest.top/icon.svg"
+  descr: "在代码与技术的世界探索，分享技术与生活感悟。"
+  links: "https://blog.devnest.top/links"
+  rss: "https://blog.devnest.top/rss.xml" # 可选，留空不展示
+  subscribe_url: "" # 开放邮件订阅后填写申请地址
+
+# 发布仓库。非空的 Actions Variable CDN_REPO 优先。
+cdn:
+  repo: "" # 留空使用当前仓库所有者的 CDN 仓库，也可填 owner/repo
+
+# CDN 更新后的联动。非空的 Actions Variables 优先，repo 留空使用当前仓库所有者。
+refresh:
+  enabled: true # 本站同时刷新状态页和朋友圈。仅发布 CDN 时改为 false
+  friend_link_status:
+    enabled: true
+    repo: "" # 默认 <owner>/FriendLinkStatus，可填 owner/repo
+  feedglide:
+    enabled: true
+    repo: "" # 默认 <owner>/FeedGlide，可填 owner/repo
+
 # 网络请求设置
 request:
   timeout: 15 # 超时设置
@@ -5,7 +29,7 @@ request:
 
 # 要抓取的 issues 配置
 issues:
-  repo: Hsuant/FriendLinks # 仓库持有者/仓库名
+  repo: "" # 留空使用当前 Actions 仓库，也可指定 owner/repo
   active_label: active # 人工审核通过并允许发布的标签
   blocking_labels: ['activate', 'checklist', 'suspend', 'needs-fix'] # 存在任意一个时禁止发布
   groups: ['玄阁', '玄友', '玄族', '玄主'] # 仅配置展示分组，状态标签不再生成数据文件

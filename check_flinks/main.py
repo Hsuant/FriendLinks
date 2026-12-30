@@ -227,6 +227,9 @@ def main():
     repo = github.get_repo(repo_name)
     issue = repo.get_issue(issue_num)
     quarantine_issue(issue)
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            output.write('quarantined=true\n')
     issue = repo.get_issue(issue_num)
 
     try:

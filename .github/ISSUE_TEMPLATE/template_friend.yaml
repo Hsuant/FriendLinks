@@ -5,26 +5,23 @@ body:
   - type: markdown
     id: readme
     attributes:
+      # 本站信息由 config.yml 的 site 自动生成，请保留标记。
       value: |
         ## 填写说明
-        欢迎自助申请本站友链，**星号(*)为必填项**。审核通过后会实时同步到博客，感谢理解，期待与您成为朋友！如果有任何不便，敬请包涵。
-        > 申请前请先添加本站友链，谢谢！
-         本站友链信息如下：
-         ```yaml
-           -  name: Hsuant
-              link: http://blog.devnest.top/
-              avatar: https://blog.devnest.top/img/avatar.jpg 
-              descr: 专注于网络安全，致力于网络安全技术的研究和分享。
-              rss: https://blog.devnest.top/feed.xml
-              
-              博客名称：Hsuant
-              博客地址：http://blog.devnest.top/
-              博客头像：http://blog.devnest.top/img/favcion.ico
-              博客描述：专注于网络安全，致力于网络安全技术的研究和分享。
-              友链地址：http://blog.devnest.top/links/
-              订阅地址：http://blog.devnest.top/atom.xml
-         ```
-         ![友链填写示例](https://github.com/Hsuant/FriendLinks/blob/main/images/example.webp)
+        请先在你的博客添加本站友链，再填写下方表单。提交后会自动检测站点和头像，维护者审核通过后发布。
+
+        ### 本站信息
+
+        <!-- site:start -->
+        | 项目 | 内容 |
+        | --- | --- |
+        | 站名 | Hsuant |
+        | 简介 | 在代码与技术的世界探索，分享技术与生活感悟。 |
+        | 首页 | <https://blog.devnest.top/> |
+        | 头像 | <https://blog.devnest.top/icon.svg> |
+        | 友链页 | <https://blog.devnest.top/links> |
+        | RSS | <https://blog.devnest.top/rss.xml> |
+        <!-- site:end -->
   - type: checkboxes
     id: checks
     attributes:
@@ -67,7 +64,7 @@ body:
     attributes:
       label: 友链地址
       description: 请输入您的友链页面地址。
-      placeholder: "如: http://blog.devnest.top/links/"
+      placeholder: "如: https://example.org/links/"
     validations:
       required: true
   - type: input
@@ -75,10 +72,10 @@ body:
     attributes:
       label: 订阅地址（可选）
       description: 请输入您的订阅地址。
-      placeholder: "如: http://blog.devnest.top/feed.xml"
+      placeholder: "如: https://example.org/feed.xml"
   - type: input
     id: friends-repo
     attributes:
       label: 友链仓库（可选）
       description: 如果您使用 issue 作为友链源，请附上 issue 仓库链接。
-      placeholder: "如: https://github.com/Hsuant/FriendLinks/"
+      placeholder: "如: https://github.com/owner/FriendLinks/"

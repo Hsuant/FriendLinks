@@ -5,8 +5,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from config.friend_schema import normalize_entry, parse_issue_body
-from generator.main import build_link_data, fetch_open_issues, write_outputs
+from generator.main import build_link_data, fetch_open_issues, main, write_outputs
 
+
+SITE = {'title': 'Alice', 'descr': 'Blog', 'link': 'https://example.org/',
+        'avatar': 'https://example.org/icon.png', 'links': 'https://example.org/friends'}
 
 CFG = {
     'issues': {
@@ -37,6 +40,21 @@ def make_issue(number, labels, link='https://friend.example/', pull_request=Fals
 
 
 class GeneratorTests(unittest.TestCase):
+    @patch.dict('os.environ', GITHUB_TOKEN='test', GITHUB_REPOSITORY='alice/my-links')
+    @patch('generator.main.write_outputs')
+    @patch('generator.main.fetch_open_issues', return_value=[])
+    def test_issue_repo_defaults_to_current_repository(self, fetch, write):
+        for repo, expected in [('', 'alice/my-links'), ('org/custom', 'org/custom')]:
+            with patch('generator.main.load', return_value={'site': dict(SITE, private='hidden'), 'issues': dict(CFG['issues'], repo=repo)}):
+                main()
+                self.assertEqual(fetch.call_args.args[0], expected)
+                self.assertEqual(write.call_args.args[3], dict(SITE, issues_repo=expected))
+
+    @patch.dict('os.environ', GITHUB_TOKEN='test', GITHUB_REPOSITORY='')
+    def test_missing_issue_source_fails_before_request(self):
+        with patch('generator.main.load', return_value=CFG), self.assertRaisesRegex(RuntimeError, 'issues.repo'):
+            main()
+
     def test_parse_and_normalize_allowlisted_fields(self):
         raw = {
             'title': ' Friend ',
@@ -87,7 +105,7 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_link_data([issue], CFG)
 
-    def test_write_outputs_only_creates_active_and_display_groups(self):
+    def test_write_outputs_creates_site_active_and_display_groups(self):
         entry = normalize_entry({
             'title': 'Friend',
             'link': 'https://friend.example/',
@@ -96,12 +114,15 @@ class GeneratorTests(unittest.TestCase):
         })
         with tempfile.TemporaryDirectory() as temp_dir:
             output_dir = Path(temp_dir) / 'links'
-            write_outputs(output_dir, [entry], {'玄阁': [], '玄主': [entry]})
+            write_outputs(output_dir, [entry], {'玄阁': [], '玄主': [entry]}, SITE)
+            self.assertEqual(json.loads((output_dir / 'site.json').read_bytes()), SITE)
             names = sorted(path.name for path in output_dir.iterdir())
-            self.assertEqual(names, ['active.json', '玄主.json', '玄阁.json'])
+            self.assertEqual(names, ['active.json', 'site.json', '玄主.json', '玄阁.json'])
             data = json.loads((output_dir / 'active.json').read_text(encoding='utf-8'))
             self.assertEqual(data['version'], 'v1')
             self.assertEqual(data['content'][0]['link'], 'https://friend.example/')
+            with self.assertRaises(ValueError):
+                write_outputs(output_dir / 'invalid', [], {'site': []}, SITE)
 
     def test_fetch_issues_follows_pagination_until_short_page(self):
         first_page = [{'number': number} for number in range(100)]

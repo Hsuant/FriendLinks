@@ -4,21 +4,31 @@ on:
   issues:
     types: [labeled, unlabeled, closed, reopened, transferred, deleted]
   workflow_dispatch:
+  workflow_call:
+  push:
+    paths: [config.yml]
 
 permissions:
   contents: read
   issues: read
 
 concurrency:
-  group: deploy-friends
+  group: deploy-friends-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
+    outputs:
+      snapshot_sha256: ${{ steps.publish.outputs.snapshot_sha256 }}
+      cdn_repo: ${{ steps.targets.outputs.cdn_repo }}
+      refresh_targets: ${{ steps.targets.outputs.targets }}
     steps:
     - name: Checkout source
       uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.repository.default_branch }}
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
@@ -26,6 +36,16 @@ jobs:
     - name: Install requirements #安装requests
       run: |
         pip install -r requirements.txt
+    - name: Resolve CDN repository and downstream workflows
+      id: targets
+      env:
+        CDN_REPO: ${{ vars.CDN_REPO }}
+        ENABLE_REFRESH: ${{ vars.ENABLE_REFRESH }}
+        REFRESH_FRIEND_LINK_STATUS: ${{ vars.REFRESH_FRIEND_LINK_STATUS }}
+        REFRESH_FEEDGLIDE: ${{ vars.REFRESH_FEEDGLIDE }}
+        FRIEND_LINK_STATUS_REPO: ${{ vars.FRIEND_LINK_STATUS_REPO }}
+        FEEDGLIDE_REPO: ${{ vars.FEEDGLIDE_REPO }}
+      run: python -m generator.refresh
     - name: Update links
       env:
         GITHUB_TOKEN: ${{ github.token }}
@@ -34,11 +54,12 @@ jobs:
     - name: Checkout CDN repository
       uses: actions/checkout@v5
       with:
-        repository: Hsuant/CDN
+        repository: ${{ steps.targets.outputs.cdn_repo }}
         token: ${{ secrets.PAT }}
         path: CDN
         ref: main
     - name: Publish CDN snapshot atomically
+      id: publish
       env:
         GIT_AUTHOR_NAME: ${{ secrets.GITHUBUSERNAME || 'github-actions[bot]' }}
         GIT_AUTHOR_EMAIL: ${{ secrets.GITHUBEMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
@@ -47,6 +68,7 @@ jobs:
       run: |
         set -euo pipefail
         test -f v1/links/active.json
+        test -f v1/links/site.json
         rm -rf CDN/links
         mkdir -p CDN/links
         cp -a v1/links/. CDN/links/
@@ -58,3 +80,41 @@ jobs:
         fi
         git commit -m "友链更新"
         git push origin HEAD:main
+        echo "snapshot_sha256=$(sha256sum links/{active,site}.json | sha256sum | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  refresh:
+    needs: build
+    if: needs.build.outputs.snapshot_sha256 != '' && needs.build.outputs.refresh_targets != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.refresh_targets) }}
+    steps:
+    - name: Wait for the published list and site information
+      env:
+        CDN_REPO: ${{ needs.build.outputs.cdn_repo }}
+        EXPECTED_SHA256: ${{ needs.build.outputs.snapshot_sha256 }}
+      run: |
+        url="https://raw.githubusercontent.com/$CDN_REPO/main/links"
+        mkdir -p links
+        while (( SECONDS < 360 )); do
+          if curl -fsS --max-time 10 "$url/active.json" -o links/active.json &&
+             curl -fsS --max-time 10 "$url/site.json" -o links/site.json &&
+             [[ "$(sha256sum links/{active,site}.json | sha256sum | cut -d ' ' -f1)" == "$EXPECTED_SHA256" ]]; then
+            exit 0
+          fi
+          sleep 15
+        done
+        echo "::error::Public active.json and site.json do not match the published snapshot."
+        exit 1
+    - name: Trigger ${{ matrix.repo }}
+      env:
+        GH_TOKEN: ${{ secrets.PAT }}
+        TARGET_REPO: ${{ matrix.repo }}
+        CDN_REPO: ${{ needs.build.outputs.cdn_repo }}
+        WORKFLOW: ${{ matrix.workflow }}
+      run: |
+        gh api --method POST \
+          "repos/$TARGET_REPO/actions/workflows/$WORKFLOW/dispatches" \
+          -f ref=main -f "inputs[cdn_repo]=$CDN_REPO"
